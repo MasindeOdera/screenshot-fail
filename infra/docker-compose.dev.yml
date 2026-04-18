@@ -1,0 +1,35 @@
+# CPU-only / no-GPU dev overrides for local development.
+#
+# Use this when you do NOT have an NVIDIA GPU, or you just want to click
+# through the UI without downloading model weights.
+#
+# It tweaks the default compose file to:
+#   - use StubVideoGenerator (CPU-only ffmpeg fallback, enabled with USE_STUB_GENERATOR=1)
+#   - drop the NVIDIA GPU reservation from the worker
+#   - keep the rest (redis, api, web) identical
+#
+# Run:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up --build
+#
+# Then open http://localhost:3000.
+
+version: "3.9"
+
+services:
+  worker:
+    # Replace the NVIDIA runtime image build with a CPU-only python image, so this
+    # compose file works on laptops without CUDA. ffmpeg is installed in the image.
+    build:
+      context: ../apps/worker
+      dockerfile: Dockerfile.dev
+    environment:
+      # Force the stub adapter so no GPU or HF weights are required.
+      - USE_STUB_GENERATOR=1
+      - DATABASE_URL=sqlite:////data/app.db
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/data
+      - PUBLIC_MEDIA_BASE=http://localhost:8000
+    # Override the GPU device reservation from the production compose. “null”
+    # replaces the resources block rather than merging into it.
+    deploy:
+      resources: {}

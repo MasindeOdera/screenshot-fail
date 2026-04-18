@@ -1,0 +1,29 @@
+# CPU-only worker image for local development / the stub generator path.
+# It deliberately does NOT install torch/diffusers/transformers — the stub
+# generator only needs Python + ffmpeg + Pillow + redis + sqlmodel.
+
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg libjpeg-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Minimal dep set sufficient for StubVideoGenerator.
+RUN pip install \
+        sqlmodel==0.0.22 \
+        pydantic==2.9.2 \
+        pydantic-settings==2.5.2 \
+        redis==5.0.8 \
+        Pillow==10.4.0 \
+        imageio==2.36.0 \
+        imageio-ffmpeg==0.5.1
+
+COPY app ./app
+
+CMD ["python", "-m", "app.worker"]

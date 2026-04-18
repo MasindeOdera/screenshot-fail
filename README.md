@@ -85,6 +85,8 @@ ai-video-generator/
 
 ## Quick start (local, with Docker Compose + NVIDIA GPU)
 
+> 📘 **See [DEPLOY.md](./DEPLOY.md)** for the full runbook: CPU-only / no-GPU mode, GPU mode, Vercel hosting of `apps/web`, options for hosting the API + worker, and the production checklist.
+
 Requirements:
 - Docker + Docker Compose
 - NVIDIA GPU + NVIDIA Container Toolkit (`nvidia-docker2`)
