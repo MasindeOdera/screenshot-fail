@@ -1,0 +1,22 @@
+# Python GPU worker deps.
+# Torch is intentionally NOT pinned here — the CUDA base image installs a
+# CUDA-matched torch wheel in the Dockerfile. Pinning here would double-install.
+
+diffusers==0.32.2
+transformers==4.46.3
+accelerate==1.1.1
+safetensors==0.4.5
+huggingface_hub==0.26.2
+
+# Shared with the API (same SQLite file + same Redis queue)
+sqlmodel==0.0.22
+pydantic==2.9.2
+pydantic-settings==2.5.2
+redis==5.0.8
+
+# I/O
+Pillow==10.4.0
+imageio==2.36.0
+imageio-ffmpeg==0.5.1
+einops==0.8.0
+ftfy==6.3.1

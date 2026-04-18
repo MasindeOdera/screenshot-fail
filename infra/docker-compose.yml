@@ -1,0 +1,82 @@
+# Docker Compose for the ai-video-generator / Screenshot Fail MVP.
+#
+# Services:
+#   redis   – job queue
+#   api     – FastAPI HTTP service (uploads, job creation, job polling, static media)
+#   worker  – GPU worker that consumes jobs from redis and runs the Wan pipeline
+#   web     – Next.js 15 frontend
+#
+# Requirements on the host:
+#   - Docker + Docker Compose
+#   - NVIDIA Container Toolkit for the `worker` service
+#
+# Data:
+#   ../data is mounted into both api and worker so they share uploads/outputs/SQLite.
+#   ~/.cache/huggingface is mounted into the worker so model weights persist between runs.
+
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=sqlite:////data/app.db
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/data
+      - PUBLIC_MEDIA_BASE=http://localhost:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../data:/data
+    depends_on:
+      - redis
+
+  worker:
+    build:
+      context: ../apps/worker
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=sqlite:////data/app.db
+      - REDIS_URL=redis://redis:6379/0
+      - DATA_DIR=/data
+      - WAN_MODEL_ID=${WAN_MODEL_ID:-Wan-AI/Wan2.2-TI2V-5B-Diffusers}
+      - WAN_FALLBACK_MODEL_ID=${WAN_FALLBACK_MODEL_ID:-Wan-AI/Wan2.1-I2V-14B-480P-Diffusers}
+      - WAN_DTYPE=${WAN_DTYPE:-bfloat16}
+      - HF_HOME=/root/.cache/huggingface
+      - HUGGINGFACE_HUB_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - ../data:/data
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    depends_on:
+      - redis
+      - api
+    # GPU access
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - NEXT_PUBLIC_API_BASE=http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
